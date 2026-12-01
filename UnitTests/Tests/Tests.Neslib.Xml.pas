@@ -412,12 +412,19 @@ begin
 
   Node := Doc.DocumentElement.ElementByAttribute('attr', 'a', True);
   Assert.AreEqual<XmlString>('node1', Node.Value);
+
+  Node := Doc.DocumentElement.ElementByAttribute('attr',
+    function(AAttr: TXmlAttribute):Boolean
+    begin
+      Result := SameText(AAttr.Value,'c');
+    end);
+  Assert.AreEqual<XmlString>('node3', Node.Value);
 end;
 
 procedure TTestXmlNode.TestElementByAttributeAndElement;
 begin
   var Doc := TXmlDocument.Create;
-  Doc.Parse('<root><node attr="A" id="1"/><node attr="B" id="2"/><node attr="C" id="3"/></root>');
+  Doc.Parse('<root><node attr="A" id="1"/><node attr="B" empty="false" id="2"/><node id="3" attr="C" empty="true"/></root>');
 
   var Node := Doc.DocumentElement.ElementByAttribute('node', 'attr', 'A');
   Assert.AreEqual(1, Node.AttributeByName('id').ToInteger);
@@ -439,6 +446,34 @@ begin
 
   Node := Doc.DocumentElement.ElementByAttribute('node', 'attr', 'a', True);
   Assert.AreEqual(1, Node.AttributeByName('id').ToInteger);
+
+  Node := Doc.DocumentElement.ElementByAttribute('node', 'foo',
+    function(AAttr: TXmlAttribute):Boolean
+    begin
+      Result := SameStr(AAttr.Value,'a');
+    end);
+  Assert.IsTrue(Node.IsEmpty);
+
+  Node := Doc.DocumentElement.ElementByAttribute('node', 'attr',
+    function(AAttr: TXmlAttribute):Boolean
+    begin
+      Result := SameText(AAttr.Value,'c');
+    end);
+  Assert.AreEqual('3', Node.AttributeByName('id').Value);
+
+  Node := Doc.DocumentElement.ElementByAttribute('node', 'id',
+    function(AAttr: TXmlAttribute):Boolean
+    begin
+      Result := (AAttr.ToInteger = 2);
+    end);
+  Assert.AreEqual('B', Node.AttributeByName('attr').Value);
+
+  Node := Doc.DocumentElement.ElementByAttribute('node', 'empty',
+    function(AAttr: TXmlAttribute):Boolean
+    begin
+      Result := AAttr.ToBoolean;
+    end);
+  Assert.AreEqual('C', Node.AttributeByName('attr').Value);
 end;
 
 procedure TTestXmlNode.TestElementByName;
