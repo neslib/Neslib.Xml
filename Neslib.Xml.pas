@@ -2197,16 +2197,20 @@ begin
       FPointerMap.Clear;
     if (FFreeList <> nil) then
       FFreeList.Clear;
-    {$IFDEF MSWINDOWS}
     if (FAllocations <> nil) then
     begin
       for var I := FAllocations.Count - 1 downto 0 do
+        {$IFDEF MSWINDOWS}
         VirtualFree(FAllocations[I], 0, MEM_RELEASE);
+        {$ELSE}
+        { Every allocation is a single mapping of FPageSize bytes (which equals
+          BLOCK_SIZE when blocks are mapped individually). }
+        munmap(FAllocations[I], Cardinal(FPageSize));
+        {$ENDIF}
       FAllocations.Clear;
       FNextBlock := nil;
       FLastBlock := nil;
     end;
-    {$ENDIF}
     FBlockCur := nil;
     FBlockEnd := nil;
   finally
