@@ -324,6 +324,19 @@ type
     function ElementByAttribute(const AAttributeName,
       AAttributeValue: XmlString; const AIgnoreValueCase: Boolean = False): TXmlNode; overload;
 
+    { Returns the first child element with an attribute with a given name and
+      value.
+
+      Parameters:
+        AAttributeName: the name of the attribute to search for.
+        ACompareFunc: a function that checks the attribute's value.
+
+      Returns:
+        The first child element with an attribute with the given name and value,
+        or nil if there is none. }
+    function ElementByAttribute(const AAttributeName: XmlString;
+      ACompareFunc: TFunc<TXmlAttribute, Boolean>):TXmlNode; overload;
+
     { Returns the first child element of a given name, and with an attribute
       with a given name and value.
 
@@ -339,6 +352,20 @@ type
         the given atrribute name and value, or nil if there is none. }
     function ElementByAttribute(const AElementName, AAttributeName,
       AAttributeValue: XmlString; const AIgnoreValueCase: Boolean = False): TXmlNode; overload;
+
+    { Returns the first child element of a given name, and with an attribute
+      with a given name and value.
+
+      Parameters:
+        AElementName: the name of the element to search for.
+        AAttributeName: the name of the attribute to search for.
+        ACompareFunc: a function that checks the attribute's value.
+
+      Returns:
+        The first child element with the given name that has an attribute with
+        the given atrribute name and value, or nil if there is none. }
+    function ElementByAttribute(const AElementName, AAttributeName: XmlString;
+      ACompareFunc: TFunc<TXmlAttribute, Boolean>):TXmlNode; overload;
 
     { Returns the next sibling element with a given name.
 
@@ -1280,8 +1307,25 @@ end;
 function TXmlNode.ElementByAttribute(const AAttributeName,
   AAttributeValue: XmlString; const AIgnoreValueCase: Boolean): TXmlNode;
 begin
+  Result := ElementByAttribute(AAttributeName,
+    function(AAttr: TXmlAttribute):Boolean
+      begin
+        if (AIgnoreValueCase) and SameText(AAttr.Value, AAttributeValue) then
+          Exit(True)
+        else if SameStr(AAttr.Value, AAttributeValue) then
+          Exit(True);
+        Result := False;
+      end);
+end;
+
+function TXmlNode.ElementByAttribute(const AAttributeName: XmlString;
+  ACompareFunc: TFunc<TXmlAttribute, Boolean>): TXmlNode;
+begin
   Result.FNode := nil;
   if (FNode = nil) or (GetNodeType <> TXmlNodeType.Element) then
+    Exit;
+
+  if not Assigned(ACompareFunc) then
     Exit;
 
   var Doc := GetDocument;
@@ -1296,13 +1340,8 @@ begin
     var Attr := Result.FirstAttribute;
     while (Attr <> nil) do
     begin
-      if (Attr.GetNameIndex = NameIndex) then
-      begin
-        if (AIgnoreValueCase) and SameText(Attr.Value, AAttributeValue) then
-          Exit
-        else if SameStr(Attr.Value, AAttributeValue) then
-          Exit;
-      end;
+      if (Attr.GetNameIndex = NameIndex) and ACompareFunc(Attr) then
+        Exit;
 
       Attr := Attr.Next;
     end;
@@ -1313,8 +1352,25 @@ end;
 function TXmlNode.ElementByAttribute(const AElementName, AAttributeName,
   AAttributeValue: XmlString; const AIgnoreValueCase: Boolean): TXmlNode;
 begin
+  Result := ElementByAttribute(AElementName, AAttributeName,
+    function(AAttr: TXmlAttribute):Boolean
+      begin
+        if (AIgnoreValueCase) and SameText(AAttr.Value, AAttributeValue) then
+          Exit(True)
+        else if SameStr(AAttr.Value, AAttributeValue) then
+          Exit(True);
+        Result := False;
+      end);
+end;
+
+function TXmlNode.ElementByAttribute(const AElementName, AAttributeName: XmlString;
+  ACompareFunc: TFunc<TXmlAttribute, Boolean>): TXmlNode;
+begin
   Result.FNode := nil;
   if (FNode = nil) or (GetNodeType <> TXmlNodeType.Element) then
+    Exit;
+
+  if not Assigned(ACompareFunc) then
     Exit;
 
   var Doc := GetDocument;
@@ -1336,9 +1392,7 @@ begin
       var Attr := Result.FirstAttribute;
       while (Attr <> nil) do
       begin
-        if (AIgnoreValueCase) and SameText(Attr.Value, AAttributeValue) then
-          Exit
-        else if SameStr(Attr.Value, AAttributeValue) then
+        if (Attr.GetNameIndex = AttrNameIndex) and ACompareFunc(Attr) then
           Exit;
 
         Attr := Attr.Next;
